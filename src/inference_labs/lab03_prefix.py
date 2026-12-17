@@ -71,18 +71,47 @@ class PrefixCache:
         返回全部完整块 ID。若别的请求已经登记同一个块，则持有其载荷。
         空闲块不足时自动淘汰无引用块；仍不足时抛出 MemoryError，且不部分提交。
         """
-        # TODO 03：处理交错插入、无引用块自动淘汰、容量不足和空闲块回收。
-        raise NotImplementedError("实验 03：实现缓存登记")
+        held, missing = self.requests[request]
+        payloads = list(payloads)
+        if len(payloads) != len(missing):
+            raise ValueError("载荷数量与缺块数不符")
+
+        # 先预留交错登记的块，再检查容量。失败时还没有改动任何状态。
+        required = set(missing)
+        need = len(required - self.index.keys()) - len(self.pool.free)
+        if need > 0:
+            victims = [k for k in self.index if not self.refs[k] and k not in required]
+            if len(victims) < need:
+                raise MemoryError("没有足够的可回收块")
+            for key in victims[:need]:
+                self._discard(key)
+
+        for key, payload in zip(missing, payloads):
+            if key not in self.index:
+                self.index[key] = self.pool.take(payload)
+            self._hold(key)
+        held.extend(missing)
+        missing.clear()
+        return tuple(self.index[key] for key in held)
 
     def release(self, request):
         """释放请求对所有块的引用。零引用块仍可命中，也可淘汰。"""
-        # TODO 03：维护引用和可回收资格。
-        raise NotImplementedError("实验 03：实现请求释放")
+        held, _ = self.requests.pop(request)
+        for key in held:
+            self.refs[key] -= 1
+
+    def _discard(self, key):
+        block = self.index.pop(key)
+        del self.refs[key]
+        self.pool.put(block)
+        return block
 
     def evict(self):
         """只淘汰无引用块。先移除旧索引，再归还物理 ID。"""
-        # TODO 03：返回回收的 ID，无候选时返回 None。
-        raise NotImplementedError("实验 03：实现淘汰")
+        for key in self.index:
+            if not self.refs[key]:
+                return self._discard(key)
+        return None
 
 
 def prefill(model, cache, request, input_ids, salt=None, *, logits_to_keep=0):
