@@ -1,0 +1,5 @@
+reused 2048 relative L2 0.004331164629392183
+block vs direct max abs 0.0
+full argmax 198 scores[198, 1262] [12.125, 12.125]
+block argmax 1262 scores[198, 1262] [12.125, 12.1875]
+direct argmax 1262 scores[198, 1262] [12.125, 12.1875]
