@@ -50,3 +50,26 @@ for stage in ("prefill", "first_token"):
         path: [[row["wall_ms"] for row in c[path + "_" + stage]] for c in cases]
         for path in ("full", "cached")
     }, 3)
+
+times = {}
+for mode in ("off", "on"):
+    service = load("apc-" + mode)
+    assert service["requests"] == local["requests"]
+    groups = {c["id"]: [] for c in cases}
+    for row, case in zip(local["requests"], service["cases"], strict=True):
+        assert row["id"] == case["id"] and len(case["samples"]) == 3
+        group = case["id"].rsplit("-", 3)[0]
+        for sample in case["samples"]:
+            assert sample["request"]["prompt_token_ids"] == row["prompt"]
+            assert sample["prefix_fill"]["prompt_token_ids"] == row["warmup"]
+            assert len(sample["request"]["output_ids"]) == 1
+            assert sample["apc"]["enabled"] == (mode == "on")
+            groups[group].append(sample)
+
+    times["APC " + mode] = []
+    for key, samples in groups.items():
+        compute = {s["apc"]["local_compute_tokens"]["value"] for s in samples}
+        rates = {s["apc"]["hit_rate"]["value"] for s in samples}
+        print(mode, key, "compute", compute, "hit rate", rates)
+        times["APC " + mode].append([s["request"]["ttft_ms"] for s in samples])
+plot("service", "Service TTFT", times, 18)
