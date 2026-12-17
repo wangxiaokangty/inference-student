@@ -1,5 +1,9 @@
 """学生实现：缓存身份、共享、回收与真实 K/V 续算。"""
 
+import hashlib
+import json
+from collections import Counter, OrderedDict
+
 
 class BlockPool:
     """教师提供物理 ID 和载荷容器，生命周期由学生的索引管理。"""
@@ -26,18 +30,40 @@ class BlockPool:
 
 class PrefixCache:
     def __init__(self, capacity, block_size):
+        if block_size <= 0:
+            raise ValueError("块大小必须为正")
         self.pool = BlockPool(capacity)
         self.block_size = block_size
+        self.index = OrderedDict()  # 按最近一次持有的时间排序，身份 → 物理 ID
+        self.refs = Counter()
+        self.requests = {}  # 请求 → (已持有的身份, 待登记的身份)
 
     def block_hash(self, parent, tokens, salt):
         """返回可复现的摘要。根块无前驱；可选 salt 用于隔离。"""
-        # TODO 03：编码前驱、块内容和隔离域。
-        raise NotImplementedError("实验 03：实现块身份")
+        data = json.dumps([parent, list(map(int, tokens)), salt], separators=(",", ":"))
+        return hashlib.sha256(data.encode()).hexdigest()
+
+    def _hold(self, key):
+        self.refs[key] += 1
+        self.index.move_to_end(key)
 
     def lookup(self, request, token_ids, salt=None):
         """打开请求，持有连续命中的完整块，返回物理 ID 元组。"""
-        # TODO 03：匹配语义身份，固定命中块，并登记未命中的请求。
-        raise NotImplementedError("实验 03：实现前缀查找")
+        if request in self.requests:
+            raise ValueError("请求尚未释放")
+        size = self.block_size
+        parent = None
+        held, missing = [], []
+        for end in range(size, len(token_ids) + 1, size):
+            parent = self.block_hash(parent, token_ids[end - size:end], salt)
+            if missing or parent not in self.index:
+                missing.append(parent)
+            else:
+                held.append(parent)
+        for key in held:
+            self._hold(key)
+        self.requests[request] = held, missing
+        return tuple(self.index[key] for key in held)
 
     def insert(self, request, payloads):
         """按逻辑顺序登记 lookup 未命中的完整块，每块一个载荷。
