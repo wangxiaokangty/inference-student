@@ -4,6 +4,8 @@ import hashlib
 import json
 from collections import Counter, OrderedDict
 
+from .inference_lab_tools import qwen_forward
+
 
 class BlockPool:
     """教师提供物理 ID 和载荷容器，生命周期由学生的索引管理。"""
@@ -120,5 +122,25 @@ def prefill(model, cache, request, input_ids, salt=None, *, logits_to_keep=0):
     用 input_ids[:-1] 查询，也只登记 input_ids[:-1] 中未命中的完整块。
     透传 logits_to_keep（为 0 时返回后缀各位置 Logits；对齐完整前向时传入不超过后缀长度的正整数）。
     """
-    # TODO 03：拼接真实逐层 K/V；保证已缓存张量有独立存储，无论正常返回或异常都释放请求引用。
-    raise NotImplementedError("实验 03：实现 GPU 前缀复用")
+    import torch
+    from transformers import DynamicCache
+
+    size = cache.block_size
+    blocks = cache.lookup(request, input_ids[:-1], salt)
+    try:
+        reused = len(blocks) * size
+        past = DynamicCache(config=model.config)
+        if blocks:
+            # 各块按层交替存 K、V，沿序列轴拼入本请求的独立缓存。
+            kv = torch.cat([cache.pool.read(b) for b in blocks], dim=-2)
+            for i, (keys, values) in enumerate(kv.unflatten(0, (-1, 2))):
+                past.update(keys, values, i)
+
+        out = qwen_forward(model, input_ids[reused:], past, logits_to_keep=logits_to_keep)
+        end = (len(input_ids) - 1) // size * size
+        if end > reused:
+            kv = torch.stack([t for layer in past.layers for t in (layer.keys, layer.values)])
+            cache.insert(request, (kv[..., i:i + size, :].clone() for i in range(reused, end, size)))
+        return out.logits, reused
+    finally:
+        cache.release(request)

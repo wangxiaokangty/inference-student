@@ -30,3 +30,9 @@
 ### 容量不足时会发生什么？
 
 按最近最少使用（Least Recently Used，LRU）顺序，仅从无人引用且本次无需复用的块中选取。先找够候选再改动索引。若一块可回收、一块被占用，申请两块应抛出 `MemoryError`，空闲块、载荷、索引、引用和请求表都保持原状。
+
+<div style="page-break-after: always"></div>
+
+## 后缀续算与正确性
+
+[实现](src/inference_labs/lab03_prefix.py)只查找最后一个词元之前的完整块，保证本次能算出输出分数（Logits）。按序列轴拼接逐层键值（Key/Value，KV），写入请求自己的 `DynamicCache`。教师 `qwen_forward` 仅接收后缀。新增整块独立复制，即使前向失败也释放引用。
