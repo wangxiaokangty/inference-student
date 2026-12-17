@@ -116,6 +116,22 @@ vLLM 0.32.0 使用 FlashAttention 2，块长 16，缓存预算 4 GiB。先[关�
 
 每轮先填充前缀，随后测目标请求。同轮共享隔离盐，跨轮换盐。计算量取 `apc.local_compute_tokens.value`，预热和填充均不计入差分窗口。
 
+<div style="page-break-after: always"></div>
+
+## 展演复算与结论
+
+打开 [APC 开启原始数据](results/03-apc-on.json)，选 `2048-shared-prefill-trial-1` 的第 1 轮。读取目标请求前后的累计量，填充请求已经结束，进程启动时间相同。
+
+| 累计量（词元） | 请求前 | 请求后 | 增量 |
+| --- | ---: | ---: | ---: |
+| 命中 | 14,336 | 16,384 | 2,048 |
+| 查询 | 55,593 | 57,644 | 2,051 |
+| 本机计算 | 41,257 | 41,260 | 3 |
+
+**命中率 = 2048 ÷ 2051 = 99.8537%。** 查询增量大于零，可直接复算。计算量另读 `vllm:prompt_tokens_by_source_total` 中 `source="local_compute"` 的增量，得到 3。两项与采集器的结果一致。
+
+命中与查询分别对应 `vllm:prefix_cache_hits_total` 和 `vllm:prefix_cache_queries_total`。关闭 APC 时命中率不适用。
+
 ### 为什么两种实现的收益不同？
 
 [vLLM 的设计](https://docs.vllm.ai/en/v0.32.0/design/prefix_caching/)将隔离盐纳入首块身份，后续块依赖前驱。命中时请求直接引用已有完整块。本地实现则需把块拼回连续张量，且所有层仍需处理后缀。即使只剩 3 个词元，缓存查找与数据搬运也有成本。
