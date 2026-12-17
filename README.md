@@ -1,5 +1,18 @@
 # 大语言模型推理优化工程实验（V1.0）
 
+## Lab03 复现
+
+[一页提案](proposal.md) · [实验报告](report.md) · [原始数据](results/) · [分工](lab03-分工.md)
+
+1. 按下文安装依赖，另装 `matplotlib==3.11.2` 绘图。使用课程指定的 Qwen3-4B 快照、单卡及默认种子 42。重测前保留原结果，换用空的 `results/`。
+2. 执行 `python -m pytest` 和 `python -m pytest -m student tests/student/test_lab03.py`。按[题页第 2、3 节](topics/03-prefix-caching.md)依次试跑和正式测量。
+3. 本地进程退出后，按下文 vLLM 配置先关闭前缀缓存，再开启并重启服务。每次就绪后执行题页对应的 `serve` 命令，均读取 `results/03-local.json`，各输出 1 个词元。
+4. 在仓库根目录执行 `python analysis/plot.py` 复算并绘图。若用已提交数据，可直接执行此步。
+
+本组补齐 [6 个函数](src/inference_labs/lab03_prefix.py)，追加手算与容量测试。块池、模型前向、计时和采集沿用教师代码。实现参考 [Transformers 缓存说明](https://huggingface.co/docs/transformers/v4.57.3/en/cache_explanation)与 [vLLM 前缀缓存设计](https://docs.vllm.ai/en/v0.32.0/design/prefix_caching/)。
+
+## 课程说明
+
 每组 4～5 人，从下表选一题。周期 3～4 周，每组预计使用 15～20 GPU 小时，设备为 RTX 4090 或 RTX 5090。课程提供模型连接、参考路径和测量工具；小组负责题目指定的核心模块、研究假设和实验证据。每题都要在真 GPU 上执行自己的实现，再与相应参考实现对照。进阶方向可选，挑战不影响基础任务得分。
 
 **教师发放：** 在仓库根目录运行 `make inference-student-release`，只发生成的 `dist/inference-student.zip`。源码目录含教师回归用例，不要直接复制给学生；根项目的强化学习 ZIP 不含这六题。学生解压后，从含 `pyproject.toml` 的目录开始。
