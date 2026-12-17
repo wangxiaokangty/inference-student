@@ -1,0 +1,18 @@
+...........                                                              [100%]
+11 passed, 25 deselected in 2.30s
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /data/xk/lab/inference-lab03/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /data/xk/lab/inference-lab03
+configfile: pyproject.toml
+collecting ... collected 7 items
+
+tests/student/test_lab03.py::test_context_and_partial_share PASSED       [ 14%]
+tests/student/test_lab03.py::test_shared_lifetime_and_id_reuse PASSED    [ 28%]
+tests/student/test_lab03.py::test_interleaved_registration_acquires_two_references_to_one_block PASSED [ 42%]
+tests/student/test_lab03.py::test_failed_multi_block_registration_leaves_no_partial_index_or_reference PASSED [ 57%]
+tests/student/test_lab03.py::test_prefill_cpu_work_and_suffix_logits PASSED [ 71%]
+tests/student/test_lab03.py::test_hand_example PASSED                    [ 85%]
+tests/student/test_lab03.py::test_no_partial_eviction_on_failure PASSED  [100%]
+
+============================== 7 passed in 3.08s ===============================

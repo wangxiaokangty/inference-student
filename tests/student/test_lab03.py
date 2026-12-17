@@ -101,3 +101,37 @@ def test_prefill_cpu_work_and_suffix_logits():
         logits, reused, forwarded = checked_prefill(model, run, len(ids), want_reused, reference)
         assert (reused, forwarded) == (want_reused, want_forwarded)
         torch.testing.assert_close(logits, reference, rtol=1e-4, atol=1e-5)
+
+
+def test_hand_example():
+    cache = PrefixCache(2, 2)
+    cache.lookup("seed", [11, 12, 21, 22, 7])
+    cache.insert("seed", ["left", "right"])
+    cache.release("seed")
+    for ids, salt, tokens in [
+        ([11, 12, 21, 22, 8], None, 4),
+        ([11, 12, 21, 99, 8], None, 2),
+        ([90, 91, 21, 22, 8], None, 0),
+        ([11, 12, 21, 22, 8], "other", 0),
+    ]:
+        expect(len(cache.lookup("query", ids, salt)) * cache.block_size, tokens)
+        cache.release("query")
+
+
+def test_no_partial_eviction_on_failure():
+    from copy import deepcopy
+
+    cache = PrefixCache(2, 2)
+    for req, ids in [("idle", [1, 2]), ("busy", [3, 4])]:
+        cache.lookup(req, ids)
+        cache.insert(req, [req])
+    cache.release("idle")
+    cache.lookup("large", [5, 6, 7, 8])
+
+    def state():
+        return vars(cache.pool), cache.index, cache.refs, cache.requests
+
+    before = deepcopy(state())
+    with pytest.raises(MemoryError):
+        cache.insert("large", ["x", "y"])
+    assert state() == before
