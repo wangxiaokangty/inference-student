@@ -14,7 +14,7 @@
 
 ### 验机与耗时
 
-[模型校验](results/03-model.log)将 ModelScope 下载的文件与课程快照核对，覆盖三个权重分片、分词器和配置。下载加校验 145.64 秒，首次加载 2.29 秒。[32 词元试跑](results/03-smoke.json)热、冷条件各用 2.46、1.15 秒。
+[模型校验](results/03-model.log)将 ModelScope 下载的文件与课程快照核对，覆盖三个权重分片、分词器和配置。下载加校验 145.64 秒，首次加载 2.29 秒。[32 词元试跑](results/03-smoke.json)热、冷条件各用 2.46、1.15 秒，[本地正式测量](results/03-local.json)共 23.14 秒，含加载、预热和校验。
 
 <div style="page-break-after: always"></div>
 
